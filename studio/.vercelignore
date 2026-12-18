@@ -1,0 +1,6 @@
+.model/
+.live-cache/
+node_modules/
+dist/
+test/
+*.log

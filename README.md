@@ -1,5 +1,11 @@
 # Crypto Sentiment Tracker
 
+## Duygu web sürümü
+
+[Canlı haber analizi](https://duygu.emreaskin.com.tr/haberler.html) ve [kurulum notları](studio/README.md). Canlı sürüm, RSS verisini sunucuda FinBERT ile her coin için ayrı puanlar. Piyasa ekranındaki Bitcoin endeksi ayrı bir seridir.
+
+## Python ve mobil uygulama
+
 Gerçek zamanlı kripto para **duygu analizi** uygulaması. Binance'den canlı fiyat çeker, RSS + Reddit'ten haber toplar, **FinBERT** NLP modeliyle haberleri −1.0/+1.0 sentiment skoruna dönüştürür ve web + mobil arayüzlerle kullanıcıya sunar.
 
 ---
