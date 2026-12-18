@@ -9,7 +9,7 @@ const sources = {BTC:'XBT',ETH:'ETH',SOL:'SOL'}
 const data = {}
 let pair='BTC', days=30, series=[], scope=0
 async function load(key,force){
-  if(!force && data[key] && Date.now()-data[key].time < 60000) return
+  if(!force && data[key] && !data[key].offline && Date.now()-data[key].time < 60000) return
   const cache='duygu.v1.'+key
   try {
     const url = key==='index' ? 'https://api.alternative.me/fng/?limit=95' :
@@ -73,7 +73,8 @@ function render(){
   }
   if(series.length<2) {text('story','Karşılaştırma için iki ortak gün gerekiyor. Kaynaklar yanıt vermezse Yenile ile tekrar dene.');return}
   const start=series[0], end=series.at(-1), diff=end.n-start.n
-  text('story',date(start.day)+' – '+date(end.day)+' · '+pair+' fiyatı '+pct(end.p,start.p)+' değişti. Bitcoin endeksi '+(diff===0?'dönem başındaki değerde.':Math.abs(diff)+' puan '+(diff>0?'yükseldi.':'geriledi.'))+' '+series.length+' ortak gün.'+(end.day===day(Date.now()/1000)?' Bugünkü fiyat henüz kapanmadı.':''))
+  const priceChange=end.p===start.p?'değişmedi':'%'+fmt(Math.abs(end.p/start.p-1)*100)+' '+(end.p>start.p?'yükseldi':'geriledi')
+  text('story',date(start.day)+' – '+date(end.day)+' · '+pair+' fiyatı '+priceChange+'. Bitcoin endeksi '+(diff===0?'dönem başındaki değerde.':Math.abs(diff)+' puan '+(diff>0?'yükseldi.':'geriledi.'))+' '+series.length+' ortak gün.'+(end.day===day(Date.now()/1000)?' Bugünkü fiyat henüz kapanmadı.':''))
   if(table){
     for(const v of series.slice().reverse()){
       const tr=table.insertRow()
@@ -99,11 +100,11 @@ async function refresh(force=false){
   if(ticket!==scope)return
   $('refresh').disabled=false
   const missing=['index',pair].filter(k=>!data[k])
-  const cached=['index',pair].filter(k=>data[k]?.offline)
+  const cached=['index',pair].filter(k=>data[k]?.offline || (data[k] && data[k].rows.at(-1)[0]<day(Date.now()/1000)))
   const t=Math.min(...['index',pair].map(k=>data[k]?.time??Infinity))
   const stamp=Number.isFinite(t)?new Date(t).toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'}):''
   text('state',missing.length?'Eksik kaynak':(cached.length?'Son kayıt':'Son kontrol')+' · '+stamp)
-  text('error',missing.length?(missing.includes('index')?'Alternative.me ':'')+(missing.includes(pair)?'Kraken ':'')+'yanıt vermedi. Bağlantıyı kontrol edip yenile.':cached.length?'Bağlantı sorunu nedeniyle kayıtlı veriler gösteriliyor.':'')
+  text('error',missing.length?(missing.includes('index')?'Alternative.me ':'')+(missing.includes(pair)?'Kraken ':'')+'yanıt vermedi. Bağlantıyı kontrol edip yenile.':cached.length?'Kaynaklardan biri eski. Son kullanılabilir verilerin tarihini kontrol et.':'')
   render()
 }
 document.querySelectorAll('.group button').forEach(b=>b.onclick=()=>{
