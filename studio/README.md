@@ -1,3 +1,5 @@
-# Çevrimdışı ölçüm inceleme
+# Duygu
 
-Bu klasörü bağımsız statik bir site olarak servis edin. Ana Next.js paneli ve Python servisinden bağımsız çalışır. Varsayılan grafik sentetik TEST verisidir. Arayüz, frontend-web/src/lib/api.ts içindeki ApiChartData biçiminde dışa alınan JSON kayıtlarını okur. API anahtarı ve hesap gerekmez. Ağ bağlantısı CSP ile kısıtlanır. Bu sürüm haber toplamaz veya model çalıştırmaz. Kayıtları bellekte tutar. Archivo lisansı Archivo.txt dosyasındadır.
+Klasörü statik site olarak kök adreste yayınlayın. Sunucu, model, hesap ve anahtar gerekmez. Piyasa ekranı ile geçmiş tablosu Alternative.me günlük Bitcoin endeksini Kraken spot USD günlük fiyatlarıyla UTC gününde eşleştirir. Seçim üzerine yalnız ilgili varlık istenir. Tarayıcıdaki son başarılı yanıt bağlantı sorunu halinde tarih bilgisiyle gösterilir. Rehber kaynakları ve sınırları açıklar.
+
+Dosya incele sayfası ayrı, çevrimdışı JSON inceleyicisidir. TEST eğrisi sentetiktir. Bu sayfada dış bağlantılar CSP ile engellenir. Archivo lisansı Archivo.txt dosyasındadır.

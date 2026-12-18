@@ -34,3 +34,5 @@ input[type=range]{width:100%;margin:0;accent-color:#ad3623;cursor:ew-resize}
 details{padding:24px 0 45px;max-width:75ch}summary{cursor:pointer;font-weight:600}pre{overflow:auto}
 @media(prefers-reduced-motion:no-preference){.trace{animation:ink .8s ease-out}@keyframes ink{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}}
 @media(max-width:760px){.metrics{grid-template-columns:1fr 1fr}.recorder{padding:14px 4%}.recorder:before,.recorder:after{display:none}header strong{font-size:22px}.mast{margin:24px 0;gap:20px}.range{gap:6px}.labels{font-size:12px;gap:10px}.labels output{width:100%}button,label{font-size:14px;padding:12px}.metrics{font-size:11px}#mode{font-size:12px}}
+
+header a{color:inherit}
