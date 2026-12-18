@@ -1,0 +1,28 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';connect-src 'none';base-uri 'none';object-src 'none';form-action 'none'">
+<title>CryptoSentiment · Kayıt inceleme</title>
+<link rel="stylesheet" href="./stil.css">
+<header><strong><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#b13221" rx="18"/><path d="M5 18H10L14 24L19 8L23 27L26 18H31" stroke="#fff" stroke-width="2" fill="none"/></svg>CryptoSentiment</strong>
+<div class="actions"><button id="reset">Örneği aç</button><label>JSON yükle ↑<input type="file" id="file" accept=".json,application/json"></label></div></header>
+<main>
+<div class="mast"><div><p id="mode"></p><h1>Fiyat ve <em>duygu.</em></h1></div>
+<div class="range" role="group" aria-label="Grafik aralığı"><button data-points="24">Son 24</button><button data-points="72">Son 72</button><button data-points="0" aria-pressed="true">Tümü</button></div></div>
+<div role="alert" id="alert"></div>
+<section class="recorder" aria-label="Grafik">
+ <div class="labels"><b id="symbol"></b><span>━ &nbsp; Fiyat</span><span>━ &nbsp; Duygu</span><output id="stamp"></output></div>
+ <div class="graph">
+  <svg id="chart" role="img" aria-label="Fiyatın kendi aralığı ve eksi bir ile artı bir arasındaki duygu puanları" preserveAspectRatio="none" viewBox="0 0 1000 240">
+   <path id="a"/><path id="b"/><path id="marker"/></svg>
+ </div>
+ <input id="cursor" type="range" min="0" aria-label="Ölçüm noktasını seç">
+ <div class="labels"><span id="from"></span><span id="to"></span></div>
+</section>
+<div class="metrics"><div>SEÇİLİ FİYAT <b id="price"></b></div><div>DUYGU PUANI <b id="score"></b></div><div>ORTALAMA DUYGU <b id="mean"></b></div><div>ÖLÇÜM SAYISI <b id="count"></b></div></div>
+<details><summary>Veri biçimi ve ölçekler</summary>
+<p>Grafik üzerinde gez veya sürgüyü hareket ettir. Yatay eksen ölçüm sırasını gösterir. Kırmızı çizgi seçilen serinin en düşük ve en yüksek fiyatına göre, mavi çizgi −1 ile +1 arasındaki duygu ölçeğine göre çizilir. Eksik duygu değerleri ortalamaya girmez.</p>
+<p>Uygulamanın grafik yanıtını JSON olarak yükleyebilirsin. Veriler bu sekmede işlenir ve sayfa yenilenince silinir. En fazla 2 MB ve 10.000 kayıt desteklenir.</p>
+<pre>{"symbol":"TEST","data":[
+ {"timestamp":"2026-01-01T02:00:00Z","price":101,"sentiment_score":0.25},
+ {"timestamp":"2026-01-01T03:00:00Z","price":102,"sentiment_score":null}
+]}</pre></details></main>
+<script type="module" src="./oku.mjs"></script></html>
