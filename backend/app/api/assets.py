@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from threading import Lock
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
@@ -38,12 +39,19 @@ class LivePrice(BaseModel):
 # Her çağrı Binance'e çıkmak yerine kısa ömürlü bir cache paylaşılır: eşzamanlı
 # istemci sayısından bağımsız olarak dakikada en fazla ~12 dış istek yapılır.
 _LIVE_PRICE_TTL_SECONDS = 5
+_price_lock = Lock()
 _live_price_cache: dict[str, dict[str, float]] = {}
 _live_price_cached_at: datetime | None = None
 
 
 def _cached_all_prices() -> dict[str, dict[str, float]]:
-    global _live_price_cached_at
+    # Only one caller refreshes an expired entry. A published dict is never mutated.
+    with _price_lock:
+        return _refresh_prices()
+
+
+def _refresh_prices() -> dict[str, dict[str, float]]:
+    global _live_price_cached_at, _live_price_cache
     now = datetime.now(timezone.utc)
     if (
         _live_price_cached_at is not None
@@ -54,9 +62,8 @@ def _cached_all_prices() -> dict[str, dict[str, float]]:
 
     raw = fetch_all_prices()
     if raw:
-        _live_price_cache.clear()
-        _live_price_cache.update(raw)
-        _live_price_cached_at = now
+        _live_price_cache = raw
+        _live_price_cached_at = datetime.now(timezone.utc)
     return raw
 
 
@@ -196,7 +203,7 @@ def get_chart_data(request: Request, symbol: str, timeframe: str = "24h", db: Se
 
     # Get price history
     prices = (
-        db.query(PriceHistory)
+        db.query(PriceHistory.recorded_at, PriceHistory.price)
         .filter(PriceHistory.asset_id == asset.id, PriceHistory.recorded_at >= since)
         .order_by(PriceHistory.recorded_at.asc())
         .all()
@@ -204,22 +211,25 @@ def get_chart_data(request: Request, symbol: str, timeframe: str = "24h", db: Se
 
     # Get sentiment logs for the same period
     sentiments = (
-        db.query(SentimentLog)
+        db.query(SentimentLog.analyzed_at, SentimentLog.score)
         .filter(SentimentLog.asset_id == asset.id, SentimentLog.analyzed_at >= since)
-        .order_by(SentimentLog.analyzed_at.asc())
+        .order_by(SentimentLog.analyzed_at.asc(), SentimentLog.id.asc())
         .all()
     )
 
-    # Build chart data points - match sentiments to closest price timestamp
+    # Both lists are chronological. Visit each observation once, keeping
+    # the earlier observation for equidistant samples and the strict 2h cutoff.
     data_points = []
+    cursor = 0
+    window = timedelta(hours=2)
     for price_record in prices:
-        closest_sentiment = None
-        min_diff = timedelta(hours=2)  # max 2h window
-        for s in sentiments:
-            diff = abs(price_record.recorded_at - s.analyzed_at)
-            if diff < min_diff:
-                min_diff = diff
-                closest_sentiment = s
+        target = price_record.recorded_at
+        while cursor < len(sentiments) and sentiments[cursor].analyzed_at < target:
+            cursor += 1
+        candidates = sentiments[max(0, cursor - 1):cursor + 1]
+        closest_sentiment = min(candidates, key=lambda s: abs(target - s.analyzed_at), default=None)
+        if closest_sentiment and abs(target - closest_sentiment.analyzed_at) >= window:
+            closest_sentiment = None
 
         data_points.append(
             ChartDataPoint(
@@ -287,7 +297,7 @@ def get_correlation(request: Request, symbol: str, db: Session = Depends(get_db)
     sentiment_logs = (
         db.query(SentimentLog)
         .filter(SentimentLog.asset_id == asset.id)
-        .order_by(SentimentLog.analyzed_at.asc())
+        .order_by(SentimentLog.analyzed_at.asc(), SentimentLog.id.asc())
         .all()
     )
 

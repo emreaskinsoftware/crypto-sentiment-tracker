@@ -149,14 +149,14 @@ class _RadarScreenState extends State<RadarScreen> {
     }
     try {
       final results = await Future.wait([
-        ApiService.fetchAssetsWithSentiment(),
-        ApiService.fetchRecentLogs(),
+        ApiService.fetchDashboard(),
         ApiService.fetchLivePrices(),
       ]);
       if (!mounted) return;
 
-      final assets = results[0] as List<CryptoAsset>;
-      final livePrices = results[2] as Map<String, Map<String, double>>;
+      final dashboard = results[0] as DashboardData;
+      final assets = dashboard.assets;
+      final livePrices = results[1] as Map<String, Map<String, double>>;
 
       // Canlı fiyatları DB fiyatlarının üzerine yaz
       final updated = assets.map((a) {
@@ -180,7 +180,7 @@ class _RadarScreenState extends State<RadarScreen> {
 
       setState(() {
         _assets  = updated;
-        _logs    = results[1] as List<SentimentLog>;
+        _logs    = dashboard.logs;
         _loading = false;
       });
 

@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:frontend_mobile/main.dart';
+import 'package:frontend_mobile/services/api_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('A measured zero is not a missing score', () {
+    final dashboard = ApiService.decodeDashboard({
+      'assets': [
+        for (final score in [null, 0, -0.3, 0.3])
+          {
+            'id': 1, 'symbol': 'BTC', 'name': 'Bitcoin', 'current_price': 100,
+            'change_24h': 0, 'volume_24h': 2, 'market_cap': 0, 'current_score': score,
+          },
+      ],
+      'logs': [
+        {
+          'id': 2, 'asset_id': 8, 'source': 'Test', 'score': 0,
+          'headline': 'Ölçüm', 'analyzed_at': '2026-01-01T00:00:00Z',
+        },
+      ],
+    });
+    expect(dashboard.assets.map((a) => a.sentimentLabel),
+        ['Unmeasured', 'Neutral', 'Negative', 'Positive']);
+    expect(dashboard.logs.single.assetId, '8');
+    expect(dashboard.logs.single.headline, 'Ölçüm');
+    expect(dashboard.assets.first.sparkline, isEmpty);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('An empty snapshot does not fabricate market data', () {
+    final dashboard = ApiService.decodeDashboard({'assets': [], 'logs': []});
+    expect(dashboard.assets, isEmpty);
+    expect(dashboard.logs, isEmpty);
   });
 }

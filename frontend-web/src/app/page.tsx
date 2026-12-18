@@ -5,26 +5,14 @@ import { SentimentFeed } from "@/components/dashboard/SentimentFeed";
 import { TopMovers } from "@/components/dashboard/TopMovers";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import {
-  fetchAssets,
-  fetchDashboardSummary,
-  fetchSentimentSummary,
-  fetchSentimentLogs,
+  fetchDashboardSnapshot,
   fetchChartData,
-  type ApiAsset,
-  type ApiSentimentSummary,
+  type DashboardChannel,
 } from "@/lib/api";
 import type { CryptoAsset, SentimentLog } from "@/lib/mock-data";
 
-/** Bu varlık için gerçekten haber ölçülmüş mü? */
-function measured(s: ApiSentimentSummary | null): boolean {
-  if (!s) return false;
-  return s.news_count_last_hour > 0 || s.current_score !== 0;
-}
-
-function mapAsset(
-  asset: ApiAsset,
-  sentiment: ApiSentimentSummary | null
-): CryptoAsset {
+function mapAsset(asset: DashboardChannel): CryptoAsset {
+  const score = asset.current_score;
   return {
     id: asset.id.toString(),
     symbol: asset.symbol,
@@ -33,31 +21,18 @@ function mapAsset(
     change24h: asset.change_24h,
     volume24h: asset.volume_24h,
     marketCap: asset.market_cap,
-    // API ölçüm yokken de 200 + {current_score: 0, news_count_last_hour: 0}
-    // dönüyor. Bunu 0.0 "nötr" diye göstermek uydurma ölçüm olurdu.
-    sentimentScore: measured(sentiment) ? sentiment!.current_score : null,
-    sentimentLabel: (sentiment?.status ?? "Neutral") as
-      | "Positive"
-      | "Neutral"
-      | "Negative",
+    sentimentScore: score,
+    sentimentLabel: score !== null && score >= 0.3 ? "Positive"
+      : score !== null && score <= -0.3 ? "Negative" : "Neutral",
     sparkline: [],
     isWatchlisted: false,
   };
 }
 
 export default async function DashboardPage() {
-  const [assets, summary] = await Promise.all([
-    fetchAssets(),
-    fetchDashboardSummary(),
-  ]);
-
-  const sentiments = await Promise.all(
-    assets.map((a) => fetchSentimentSummary(a.symbol))
-  );
-
-  const cryptoAssets: CryptoAsset[] = assets.map((asset, i) =>
-    mapAsset(asset, sentiments[i])
-  );
+  const { assets, summary, logs } = await fetchDashboardSnapshot();
+  const cryptoAssets = assets.map(mapAsset);
+  const withSentiment = assets.filter((asset) => asset.current_score !== null);
 
   // Şeridin taşıyıcı kanalı. market_cap Binance public API'de her zaman 0
   // geldiği için sıralama ölçütü hacim; BTC varsa referans kanal olarak öncelikli.
@@ -87,21 +62,7 @@ export default async function DashboardPage() {
       price: p.price,
     })) ?? [];
 
-  // Defteri duygusu ölçülmüş varlıklardan doldur; ilk üç varlıkta hiç haber
-  // olmayabilir (o zaman defter boş görünürdü).
-  const withSentiment = assets.filter((_, i) => measured(sentiments[i]));
-  const logSources = (withSentiment.length > 0 ? withSentiment : assets).slice(0, 4);
-  const logArrays = await Promise.all(
-    logSources.map((a) => fetchSentimentLogs(a.id, 4))
-  );
-  const sentimentLogs: SentimentLog[] = logArrays
-    .flat()
-    .sort(
-      (a, b) =>
-        new Date(b.analyzed_at).getTime() - new Date(a.analyzed_at).getTime()
-    )
-    .slice(0, 8)
-    .map((log) => ({
+  const sentimentLogs: SentimentLog[] = logs.map((log) => ({
       id: log.id.toString(),
       assetId: log.asset_id.toString(),
       score: log.score,
@@ -133,19 +94,19 @@ export default async function DashboardPage() {
             label: "Ölçülen kanal",
             value: `${withSentiment.length}/${assets.length}`,
             note:
-              withSentiment.length < assets.length
+              !assets.length ? "varlık kaydı yok" : withSentiment.length < assets.length
                 ? `${assets.length - withSentiment.length} kanalda henüz haber yok`
                 : "tüm kanallar ölçülüyor",
           },
           {
             label: "Ortalama duygu",
-            value: `${avg > 0 ? "+" : ""}${avg.toFixed(2)}`,
-            note: "−1.00 … +1.00",
+            value: !withSentiment.length ? "—" : `${avg > 0 ? "+" : ""}${avg.toFixed(2)}`,
+            note: withSentiment.length ? "−1.00 … +1.00" : "ölçüm bekleniyor",
             tone: avg >= 0.3 ? "trace-alt" : avg <= -0.3 ? "trace" : "ink",
           },
           {
             label: "Pozitif kanal",
-            value: `${summary.bullish_count}/${assets.length}`,
+            value: withSentiment.length ? `${summary.bullish_count}/${withSentiment.length}` : "—",
             note: `${summary.bearish_count} negatif · ${summary.neutral_count} nötr`,
           },
           {

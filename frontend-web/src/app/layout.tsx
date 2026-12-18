@@ -1,34 +1,14 @@
 import type { Metadata } from "next";
-import { Archivo, Newsreader, IBM_Plex_Mono } from "next/font/google";
+import "@fontsource-variable/archivo";
+import "@fontsource-variable/newsreader";
+import "@fontsource-variable/newsreader/wght-italic.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { AlertToastProvider } from "@/components/ui/AlertToastProvider";
-
-// Cihaz etiketleri — versal, açık aralıklı
-const archivo = Archivo({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-archivo",
-  display: "swap",
-});
-
-// Yalnızca haber metni: makinenin etiketi ile dünyanın sözü ayrışsın
-const newsreader = Newsreader({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
-  variable: "--font-newsreader",
-  display: "swap",
-});
-
-// Tüm sayısal okuma
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  variable: "--font-plex-mono",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "CryptoSentiment — kayıt cihazı",
@@ -44,7 +24,7 @@ export default function RootLayout({
   return (
     <html
       lang="tr"
-      className={`${archivo.variable} ${newsreader.variable} ${plexMono.variable}`}
+      className="instrument"
     >
       <body className="antialiased bg-paper text-ink">
         <div className="flex h-screen overflow-hidden">

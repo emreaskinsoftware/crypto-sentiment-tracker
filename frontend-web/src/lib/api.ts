@@ -8,18 +8,6 @@ const API_BASE =
     ? process.env.API_URL || process.env.NEXT_PUBLIC_API_URL
     : process.env.NEXT_PUBLIC_API_URL) || "http://localhost:8000/api/v1";
 
-// ─── Client-side Utilities ────────────────────────────────────────────────────
-
-export function generateSparkline(base: number, trend: number): number[] {
-  const data: number[] = [];
-  let value = base;
-  for (let i = 0; i < 24; i++) {
-    value += (Math.random() - 0.5 + trend * 0.1) * base * 0.02;
-    data.push(Math.round(value * 100) / 100);
-  }
-  return data;
-}
-
 // ─── Backend Response Types ───────────────────────────────────────────────────
 
 export interface ApiAsset {
@@ -193,7 +181,7 @@ export interface ApiLivePrice {
 }
 
 export async function fetchLivePrices(): Promise<ApiLivePrice[]> {
-  const res = await fetch(`${API_BASE}/assets/live-prices`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE}/assets/live-prices`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
   if (!res.ok) return [];
   return res.json();
 }
@@ -225,7 +213,7 @@ export async function fetchChartData(
   try {
     const res = await fetch(
       `${API_BASE}/assets/${symbol}/chart-data?timeframe=${timeframe}`,
-      { cache: "no-store" }
+      { cache: "no-store", signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) return null;
     return res.json();
@@ -542,4 +530,21 @@ export async function addAsset(
   } catch {
     return { asset: null, error: "Sunucu hatası." };
   }
+}
+
+export interface DashboardChannel extends ApiAsset {
+  current_score: number | null;
+}
+
+export async function fetchDashboardSnapshot(): Promise<{
+  assets: DashboardChannel[];
+  summary: ApiDashboardSummary;
+  logs: ApiSentimentLog[];
+}> {
+  const res = await fetch(`${API_BASE}/dashboard/snapshot`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error("Panel verileri alınamadı");
+  return res.json();
 }

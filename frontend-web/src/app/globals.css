@@ -152,3 +152,9 @@ body {
     display: none;
   }
 }
+
+html.instrument {
+  --font-archivo: "Archivo Variable", sans-serif;
+  --font-newsreader: "Newsreader Variable", Georgia, serif;
+  --font-plex-mono: "IBM Plex Mono", monospace;
+}

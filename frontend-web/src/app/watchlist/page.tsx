@@ -5,10 +5,9 @@ import Link from "next/link";
 import { Star, TrendingUp, TrendingDown, Bell, Trash2, Plus, Loader2, LogIn, X, Search } from "lucide-react";
 import { cn, formatCurrency, formatCompactNumber } from "@/lib/utils";
 import { SentimentBadge } from "@/components/ui/SentimentBadge";
-import { MiniChart } from "@/components/ui/MiniChart";
 import {
   fetchWatchlist, fetchAssets, addToWatchlistDetailed, createAlert,
-  generateSparkline, removeFromWatchlist, getToken, fetchPortfolioMood,
+  removeFromWatchlist, getToken, fetchPortfolioMood,
   type ApiWatchlistItem, type ApiAsset, type ApiPortfolioMood,
 } from "@/lib/api";
 import { PortfolioMoodCard } from "@/components/watchlist/PortfolioMoodCard";
@@ -349,7 +348,6 @@ export default function WatchlistPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {watchlist.map((item) => {
             const asset = item.asset;
-            const sparkline = generateSparkline(asset.current_price, asset.change_24h > 0 ? 1 : -1);
             return (
               <div
                 key={item.id}
@@ -401,12 +399,15 @@ export default function WatchlistPage() {
                         {asset.change_24h >= 0 ? "+" : ""}{asset.change_24h.toFixed(2)}%
                       </div>
                     </div>
-                    <MiniChart data={sparkline} color={asset.change_24h >= 0 ? "var(--color-trace-alt)" : "var(--color-trace)"} width={100} height={40} />
+                    <div className="text-right">
+                      <p className="text-xs text-ink-soft">24 saatlik hacim</p>
+                      <p className="font-data text-sm">{asset.volume_24h > 0 ? formatCompactNumber(asset.volume_24h) : "—"}</p>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between pt-4 border-t border-ink/20">
                     <div>
-                      <p className="text-[10px] text-ink-soft uppercase tracking-wider">Market Cap</p>
-                      <p className="text-xs font-bold text-ink">{formatCompactNumber(asset.market_cap)}</p>
+                      <p className="text-[10px] text-ink-soft uppercase tracking-wider">Piyasa değeri</p>
+                      <p className="text-xs font-bold text-ink">{asset.market_cap > 0 ? formatCompactNumber(asset.market_cap) : "—"}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] text-ink-soft uppercase tracking-wider">Detay →</p>

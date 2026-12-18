@@ -20,6 +20,12 @@ String get _baseUrl {
   }
 }
 
+class DashboardData {
+  final List<CryptoAsset> assets;
+  final List<SentimentLog> logs;
+  const DashboardData(this.assets, this.logs);
+}
+
 class ApiService {
   static const _headers = {'Content-Type': 'application/json'};
 
@@ -36,39 +42,61 @@ class ApiService {
     }
   }
 
-  static Future<List<CryptoAsset>> fetchAssetsWithSentiment() async {
+  static DashboardData decodeDashboard(Map<String, dynamic> data) {
+    final assets = (data['assets'] as List<dynamic>).map((entry) {
+      final row = entry as Map<String, dynamic>;
+      return _withSentiment(_mapAsset(row), (row['current_score'] as num?)?.toDouble());
+    }).toList();
+    final logs = (data['logs'] as List<dynamic>).map(_mapLog).toList();
+    return DashboardData(assets, logs);
+  }
+
+  static Future<DashboardData> fetchDashboard() async {
+    final res = await http.get(Uri.parse('$_baseUrl/dashboard/snapshot'))
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode == 200) {
+      return decodeDashboard(json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+    }
+    // Only older servers need the legacy requests. Do not fan out on 429 or 5xx.
+    if (res.statusCode != 404) throw StateError('Panel verileri alınamadı.');
+    final assets = await _legacyAssets();
+    return DashboardData(assets, await fetchRecentLogs());
+  }
+
+  static Future<List<CryptoAsset>> _legacyAssets() async {
     final assets = await fetchAssets();
     if (assets.isEmpty) return [];
-
     final scores = await _fetchAllSentimentScores(assets);
     return assets.map((a) {
-      // Ölçüm yoksa null: 0.0 göstermek "nötr ölçüldü" demek olurdu.
-      final score = scores[a.symbol];
-      final label = score == null
-          ? 'Unmeasured'
-          : score >= 0.3
-              ? 'Positive'
-              : score <= -0.3
-                  ? 'Negative'
-                  : 'Neutral';
-      return CryptoAsset(
-        id: a.id,
-        symbol: a.symbol,
-        name: a.name,
-        price: a.price,
-        change24h: a.change24h,
-        volume24h: a.volume24h,
-        marketCap: a.marketCap,
-        sentimentScore: score,
-        sentimentLabel: label,
-        sparkline: a.sparkline,
-        isWatchlisted: a.isWatchlisted,
-        symbolColor: a.symbolColor,
-      );
+      return _withSentiment(a, scores[a.symbol]);
     }).toList();
   }
 
-  // Sentiment sembol başına bir istek gerektirir (20 sembol = 20 istek) ve
+  static CryptoAsset _withSentiment(CryptoAsset a, double? score) {
+    final label = score == null
+        ? 'Unmeasured'
+        : score >= 0.3
+            ? 'Positive'
+            : score <= -0.3
+                ? 'Negative'
+                : 'Neutral';
+    return CryptoAsset(
+      id: a.id,
+      symbol: a.symbol,
+      name: a.name,
+      price: a.price,
+      change24h: a.change24h,
+      volume24h: a.volume24h,
+      marketCap: a.marketCap,
+      sentimentScore: score,
+      sentimentLabel: label,
+      sparkline: a.sparkline,
+      isWatchlisted: a.isWatchlisted,
+      symbolColor: a.symbolColor,
+    );
+  }
+
+  // Eski sunucular için yedek yol. Sentiment sembol başına bir istek gerektirir (20 sembol = 20 istek) ve
   // /assets/{symbol}/sentiment-summary 60/dakika ile sınırlıdır. Ekran 30
   // saniyede bir yenilendiği için istekler sınırı aşar; 429 yutulup skor 0.0
   // ("Neutral") olarak gösterilirdi. Skorlar sentiment pipeline'ı 15 dakikada
@@ -118,6 +146,18 @@ class ApiService {
 
   // ── Sentiment Logs ────────────────────────────────────────────────────────
 
+  static SentimentLog _mapLog(dynamic entry) {
+    final m = entry as Map<String, dynamic>;
+    return SentimentLog(
+      id: m['id'].toString(),
+      assetId: m['asset_id'].toString(),
+      score: (m['score'] as num).toDouble(),
+      source: m['source'] as String,
+      headline: m['headline'] as String,
+      timestamp: DateTime.parse(m['analyzed_at'] as String),
+    );
+  }
+
   static Future<List<SentimentLog>> fetchSentimentLogs(
       int assetId, {int limit = 10}) async {
     try {
@@ -126,17 +166,7 @@ class ApiService {
       );
       if (res.statusCode != 200) return [];
       final List<dynamic> data = json.decode(res.body);
-      return data.map((e) {
-        final m = e as Map<String, dynamic>;
-        return SentimentLog(
-          id: m['id'].toString(),
-          assetId: m['asset_id'].toString(),
-          score: (m['score'] as num).toDouble(),
-          source: m['source'] as String,
-          headline: m['headline'] as String,
-          timestamp: DateTime.parse(m['analyzed_at'] as String),
-        );
-      }).toList();
+      return data.map(_mapLog).toList();
     } catch (_) {
       return [];
     }
@@ -379,7 +409,7 @@ class ApiService {
   /// Başarısızlık durumunda boş map döner.
   static Future<Map<String, Map<String, double>>> fetchLivePrices() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/assets/live-prices'));
+      final res = await http.get(Uri.parse('$_baseUrl/assets/live-prices')).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return {};
       final List<dynamic> data = json.decode(res.body);
       return {
@@ -467,19 +497,10 @@ class ApiService {
       marketCap: (e['market_cap'] as num).toDouble(),
       sentimentScore: null,
       sentimentLabel: 'Unmeasured',
-      sparkline: _generateSparkline(price, change),
+      sparkline: const [],
       isWatchlisted: false,
       symbolColor: _symbolColor(symbol),
     );
-  }
-
-  static List<double> _generateSparkline(double base, double change) {
-    final trend = change > 0 ? 1.0 : -1.0;
-    var val = base * 0.97;
-    return List.generate(24, (i) {
-      val += (trend * base * 0.001) + (base * 0.002 * (i % 3 == 0 ? 1 : -0.5));
-      return val;
-    });
   }
 
   /// Kayıt cihazında marka renkli çip yok; kanal etiketi mürekkeple basılır.

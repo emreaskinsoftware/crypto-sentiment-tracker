@@ -13,6 +13,8 @@ export function CryptoTable({ assets: initialAssets }: { assets: CryptoAsset[] }
   const [assets, setAssets] = useState<CryptoAsset[]>(initialAssets);
   const [query, setQuery] = useState("");
   const [marks, setMarks] = useState<Record<string, "up" | "down">>({});
+  const [stale, setStale] = useState(false);
+  const markTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const prevPrices = useRef<Record<string, number>>({});
 
   const applyUpdates = useCallback(
@@ -28,9 +30,10 @@ export function CryptoTable({ assets: initialAssets }: { assets: CryptoAsset[] }
         prev[a.symbol] = a.price;
       });
 
+      const prices = new Map(fresh.map((a) => [a.symbol, a]));
       setAssets((current) =>
         current.map((asset) => {
-          const updated = fresh.find((a) => a.symbol === asset.symbol);
+          const updated = prices.get(asset.symbol);
           if (!updated) return asset;
           return { ...asset, price: updated.price, change24h: updated.change_24h };
         })
@@ -38,36 +41,53 @@ export function CryptoTable({ assets: initialAssets }: { assets: CryptoAsset[] }
 
       if (Object.keys(next).length > 0) {
         setMarks(next);
-        setTimeout(() => setMarks({}), 1150);
+        clearTimeout(markTimer.current);
+        markTimer.current = setTimeout(() => setMarks({}), 1150);
       }
     },
     []
   );
 
   useEffect(() => {
+    setAssets(initialAssets);
     initialAssets.forEach((a) => {
       prevPrices.current[a.symbol] = a.price;
     });
   }, [initialAssets]);
 
   useEffect(() => {
+    let disposed = false;
+    let pending = false;
     const tick = async () => {
+      if (document.hidden || pending) return;
+      pending = true;
       try {
         const fresh = await fetchLivePrices();
+        if (disposed) return;
+        setStale(fresh.length === 0);
         if (fresh.length > 0) applyUpdates(fresh);
       } catch {
-        /* sessiz — sonraki tur tekrar dener */
+        if (!disposed) setStale(true);
+      } finally {
+        pending = false;
       }
     };
     const id = setInterval(tick, POLL_INTERVAL);
-    return () => clearInterval(id);
-  }, [applyUpdates]);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      disposed = true;
+      clearInterval(id);
+      clearTimeout(markTimer.current);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [applyUpdates, initialAssets]);
 
-  const filtered = query.trim()
+  const term = query.trim().toLowerCase();
+  const filtered = term
     ? assets.filter(
         (a) =>
-          a.name.toLowerCase().includes(query.toLowerCase()) ||
-          a.symbol.toLowerCase().includes(query.toLowerCase())
+          a.name.toLowerCase().includes(term) ||
+          a.symbol.toLowerCase().includes(term)
       )
     : assets;
 
@@ -78,7 +98,7 @@ export function CryptoTable({ assets: initialAssets }: { assets: CryptoAsset[] }
           Varlık defteri
         </h2>
         <p className="font-data text-[11px] text-ink-soft">
-          {assets.length} kanal · fiyat 30sn&apos;de bir
+          {assets.length} kanal · 30 saniyede bir yenilenir
         </p>
         <label className="ml-auto flex items-center gap-2">
           <span className="sr-only">Varlık ara</span>
@@ -87,11 +107,16 @@ export function CryptoTable({ assets: initialAssets }: { assets: CryptoAsset[] }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="kanal ara"
-            className="w-32 border-b border-ink/25 bg-transparent pb-0.5 font-data text-[11px] text-ink placeholder:text-ink-faint focus:border-trace focus:outline-none"
+            className="min-h-10 w-36 border-b border-ink/25 bg-transparent pb-0.5 font-data text-sm text-ink placeholder:text-ink-faint focus:border-trace focus:outline-none"
           />
         </label>
       </div>
 
+      {stale && (
+        <p role="status" className="border-b border-ink/15 px-4 py-3 text-sm text-trace">
+          Fiyatlar yenilenemedi. Son alınan değerler gösteriliyor.
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
